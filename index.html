@@ -4626,6 +4626,10 @@
 
             const thread = directThreads[peerUid];
             if (!thread) return;
+            // Opening a conversation marks all currently received messages as read.
+            thread.lastReadAt = Date.now();
+            persistDirectThreads();
+            renderSocialInbox();
             activeDirectPeer = {
                 uid: thread.peerUid,
                 name: thread.peerName,
@@ -4690,20 +4694,24 @@
             renderDirectThreadMessages();
             renderSocialInbox();
 
-            if (db) {
-                try {
-                    const pairId = [currentUser.uid, peerUid].sort().join('__');
-                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'direct_messages'), {
-                        ...msgItem,
-                        pairId,
-                        fromName: userProfile.name,
-                        fromAvatar: userProfile.avatar,
-                        toName: activeDirectPeer.name,
-                        toAvatar: activeDirectPeer.avatar
-                    });
-                } catch (e) {
-                    console.warn('Direct message cloud sync skipped:', e);
-                }
+            if (!db || !currentUser?.uid) {
+                showToast('মেসেজ পাঠাতে Firebase লগইন/কানেকশন প্রয়োজন।', 'fa-circle-exclamation text-rose-400');
+                return;
+            }
+            try {
+                const pairId = [currentUser.uid, peerUid].sort().join('__');
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'direct_messages'), {
+                    ...msgItem,
+                    pairId,
+                    fromName: userProfile.name,
+                    fromAvatar: userProfile.avatar,
+                    toName: activeDirectPeer.name,
+                    toAvatar: activeDirectPeer.avatar
+                });
+                showToast('মেসেজ পাঠানো হয়েছে।', 'fa-circle-check text-emerald-400');
+            } catch (e) {
+                console.error('Direct message cloud sync failed:', e);
+                showToast('মেসেজ সার্ভারে যায়নি: ' + (e.code || e.message), 'fa-circle-exclamation text-rose-400');
             }
         };
 
@@ -4751,11 +4759,16 @@
 
             const myId = (currentUser && currentUser.uid) ? currentUser.uid : getOrCreateLocalUserId();
             const entries = [];
+            let totalUnread = 0;
 
             // 1. Direct user-to-user threads that actually have messages
             Object.values(directThreads).forEach(th => {
                 if (th && Array.isArray(th.messages) && th.messages.length > 0) {
                     const last = th.messages[th.messages.length - 1];
+                    const unreadCount = th.messages.filter(m =>
+                        m && m.fromUid !== myId && Number(m.createdAt || 0) > Number(th.lastReadAt || 0)
+                    ).length;
+                    totalUnread += unreadCount;
                     entries.push({
                         id: th.peerUid,
                         name: th.peerName || 'ইউজার',
@@ -4763,6 +4776,7 @@
                         lastText: last.text || '',
                         timeText: last.timeText || '',
                         updatedAt: th.updatedAt || last.createdAt || 0,
+                        unreadCount,
                         tag: 'ব্যক্তিগত চ্যাট'
                     });
                 }
@@ -4790,7 +4804,34 @@
 
             entries.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 
-            if (badgeEl) badgeEl.textContent = `${entries.length} জন`;
+            // Show the unread-message count prominently in the Inbox header.
+            // The bottom navigation badge and each conversation row use the same unread total.
+            if (badgeEl) {
+                badgeEl.textContent = totalUnread > 0
+                    ? `${totalUnread > 99 ? '99+' : totalUnread}টি নতুন মেসেজ`
+                    : `${entries.length} জন`;
+                badgeEl.classList.toggle('bg-red-600', totalUnread > 0);
+                badgeEl.classList.toggle('border-red-400', totalUnread > 0);
+                badgeEl.classList.toggle('text-white', totalUnread > 0);
+                badgeEl.classList.toggle('bg-pink-500/20', totalUnread === 0);
+                badgeEl.classList.toggle('border-pink-400/30', totalUnread === 0);
+                badgeEl.classList.toggle('text-pink-200', totalUnread === 0);
+            }
+
+            // Red unread counter on the bottom Inbox tab.
+            const inboxTab = document.querySelector('[data-social-tab="inbox"]');
+            if (inboxTab) {
+                let unreadBadge = document.getElementById('socialInboxUnreadBadge');
+                if (!unreadBadge) {
+                    unreadBadge = document.createElement('span');
+                    unreadBadge.id = 'socialInboxUnreadBadge';
+                    unreadBadge.className = 'absolute -top-1 right-2 min-w-[17px] h-[17px] px-1 rounded-full bg-red-600 text-white text-[9px] font-bold items-center justify-center border border-white/30 shadow-lg';
+                    inboxTab.appendChild(unreadBadge);
+                }
+                unreadBadge.textContent = totalUnread > 99 ? '99+' : String(totalUnread);
+                unreadBadge.classList.toggle('hidden', totalUnread === 0);
+                unreadBadge.classList.toggle('flex', totalUnread > 0);
+            }
 
             if (entries.length === 0) {
                 listEl.innerHTML = `<div class="p-6 rounded-2xl bg-white/5 border border-white/10 text-center space-y-2 mt-4">
@@ -4807,7 +4848,10 @@
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-bold text-white truncate">${escapeHTML(item.name)}</span>
-                            <span class="text-[9px] px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-200 border border-pink-400/30 shrink-0">${escapeHTML(item.tag)}</span>
+                            <span class="flex items-center gap-1 shrink-0">
+                                <span class="text-[9px] px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-200 border border-pink-400/30">${escapeHTML(item.tag)}</span>
+                                ${item.unreadCount > 0 ? `<span class="min-w-[19px] h-[19px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center shadow">${item.unreadCount > 99 ? '99+' : item.unreadCount}</span>` : ''}
+                            </span>
                         </div>
                         <p class="text-[11px] text-white/70 truncate mt-0.5">${escapeHTML(item.lastText)}</p>
                         <span class="text-[9px] text-white/40 block mt-0.5">${escapeHTML(item.timeText)}</span>
@@ -5471,23 +5515,33 @@
                 });
 
 
+                // Read only this signed-in user's direct messages. The old listener
+                // downloaded every user's messages and filtered them in the browser,
+                // unnecessarily consuming the Firestore daily read quota.
                 const dmRef = collection(db, 'artifacts', appId, 'public', 'data', 'direct_messages');
-                onSnapshot(dmRef, (snap) => {
+                const mergeDirectMessageSnapshot = (snap) => {
                     let changed = false;
                     snap.forEach(d => {
-                        const dm = d.data();
+                        const dm = { id: d.id, ...d.data() };
                         if (!dm || (dm.fromUid !== currentUser.uid && dm.toUid !== currentUser.uid)) return;
                         const peerUid = dm.fromUid === currentUser.uid ? dm.toUid : dm.fromUid;
+                        if (!peerUid) return;
                         const peerName = dm.fromUid === currentUser.uid ? (dm.toName || 'ইউজার') : (dm.fromName || 'ইউজার');
                         const peerAvatar = dm.fromUid === currentUser.uid ? (dm.toAvatar || presetAvatars[0].url) : (dm.fromAvatar || presetAvatars[0].url);
                         if (!directThreads[peerUid]) {
                             directThreads[peerUid] = { peerUid, peerName, peerAvatar, messages: [], updatedAt: dm.createdAt || 0 };
                         }
-                        if (!directThreads[peerUid].messages.some(x => x.id === dm.id)) {
+                        const existingIndex = directThreads[peerUid].messages.findIndex(x => x.id === dm.id);
+                        if (existingIndex < 0) {
                             directThreads[peerUid].messages.push(dm);
-                            directThreads[peerUid].messages.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-                            directThreads[peerUid].updatedAt = Math.max(directThreads[peerUid].updatedAt || 0, dm.createdAt || 0);
                             changed = true;
+                        } else {
+                            directThreads[peerUid].messages[existingIndex] = { ...directThreads[peerUid].messages[existingIndex], ...dm };
+                        }
+                        directThreads[peerUid].messages.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                        directThreads[peerUid].updatedAt = Math.max(directThreads[peerUid].updatedAt || 0, dm.createdAt || 0);
+                        if (activeDirectPeer && activeDirectPeer.uid === peerUid && dm.fromUid !== currentUser.uid) {
+                            directThreads[peerUid].lastReadAt = Date.now();
                         }
                     });
                     if (changed) {
@@ -5495,6 +5549,16 @@
                         renderSocialInbox();
                         if (activeDirectPeer) renderDirectThreadMessages();
                     }
+                };
+                const sentByMeQuery = query(dmRef, where('fromUid', '==', currentUser.uid));
+                const sentToMeQuery = query(dmRef, where('toUid', '==', currentUser.uid));
+                onSnapshot(sentByMeQuery, mergeDirectMessageSnapshot, (error) => {
+                    console.error('Sent direct messages listener failed:', error);
+                    showToast('পাঠানো মেসেজ লোড হয়নি: ' + (error.code || error.message), 'fa-circle-exclamation text-rose-400');
+                });
+                onSnapshot(sentToMeQuery, mergeDirectMessageSnapshot, (error) => {
+                    console.error('Received direct messages listener failed:', error);
+                    showToast('পাওয়া মেসেজ লোড হয়নি: ' + (error.code || error.message), 'fa-circle-exclamation text-rose-400');
                 });
             } catch (e) {
                 console.warn('Firestore snapshot setup skipped:', e);
