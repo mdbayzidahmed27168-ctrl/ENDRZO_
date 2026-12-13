@@ -256,6 +256,12 @@
 
         <!-- 2. HOME VIEW (#homeView) -->
         <main id="homeView" class="hidden flex-1 p-4 sm:p-5 flex flex-col justify-between gap-4 overflow-y-auto transition-all duration-300">
+            <div class="flex justify-end -mb-2">
+                <button type="button" onclick="openFriendRequestsFromHome()" class="relative w-11 h-11 rounded-2xl bg-white/10 hover:bg-pink-500/20 border border-white/15 text-pink-200 shadow-lg" aria-label="Friend Requests" title="Friend Requests">
+                    <i class="fa-solid fa-user-group text-lg"></i>
+                    <span id="homeFriendRequestBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-extrabold items-center justify-center border-2 border-slate-950">0</span>
+                </button>
+            </div>
 
             <!-- Animated Video-Style Banner Card (.endrzo-banner) -->
             <div id="endrzoBanner" class="endrzo-banner shrink-0">
@@ -481,15 +487,23 @@
         <!-- PRIVATE USER-TO-USER INBOX (Shows ONLY people the user actually messaged or received messages from) -->
         <section id="socialInboxView" class="hidden flex-1 flex-col overflow-hidden bg-slate-950/95">
             <div id="userNoticeBanner_socialInboxView" class="hidden mx-3 mt-3"></div>
-            <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
-                <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-9 h-9 rounded-full bg-pink-500/15 flex items-center justify-center text-pink-200 shrink-0"><i class="fa-solid fa-message"></i></div>
-                    <div class="min-w-0">
-                        <h2 class="font-bold text-sm">ইনবক্স</h2>
-                        <p class="text-[10px] text-white/50 truncate">আপনি যাদের মেসেজ দিয়েছেন শুধু তাদের তালিকা</p>
+            <div class="px-4 pt-4 pb-3 border-b border-white/10 shrink-0 bg-gradient-to-r from-slate-950 via-indigo-950/60 to-slate-950">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 to-pink-500 flex items-center justify-center text-white shadow-lg shadow-pink-900/30 shrink-0"><i class="fa-solid fa-paper-plane"></i></div>
+                        <div class="min-w-0"><h2 class="font-extrabold text-lg tracking-wide">Messages</h2><p class="text-[10px] text-white/50 truncate">আপনার ব্যক্তিগত কথোপকথন</p></div>
                     </div>
+                    <span id="inboxCountBadge" class="text-[10px] px-3 py-1.5 rounded-full bg-pink-500/20 border border-pink-400/30 text-pink-200 font-bold shrink-0">০ জন</span>
                 </div>
-                <span id="inboxCountBadge" class="text-[10px] px-2.5 py-1 rounded-full bg-pink-500/20 border border-pink-400/30 text-pink-200 font-bold shrink-0">০ জন</span>
+                <div class="mt-3 relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-white/40 text-xs"></i>
+                    <input id="socialInboxSearch" type="search" oninput="renderSocialInbox()" placeholder="নাম বা মেসেজ খুঁজুন..." class="w-full rounded-2xl bg-white/7 border border-white/10 focus:border-pink-400/50 outline-none pl-9 pr-3 py-3 text-xs text-white placeholder:text-white/35">
+                </div>
+                <div class="flex items-center gap-2 mt-3">
+                    <button id="socialInboxFilterAll" type="button" onclick="setSocialInboxFilter('all')" class="px-4 py-2 rounded-full text-[11px] font-bold bg-pink-500 text-white">All</button>
+                    <button id="socialInboxFilterUnread" type="button" onclick="setSocialInboxFilter('unread')" class="px-4 py-2 rounded-full text-[11px] font-bold bg-white/5 border border-white/10 text-white/65">Unread</button>
+                    <span class="ml-auto text-[10px] text-white/40"><i class="fa-solid fa-lock mr-1"></i>Private inbox</span>
+                </div>
             </div>
             <div id="socialInboxList" class="social-scroll-view flex-1 p-3 space-y-2"><p class="text-center text-xs text-white/40 py-8">আপনি এখনো কাউকে মেসেজ দেননি। কারও প্রোফাইল বা পোস্ট থেকে মেসেজ দিলে এখানে দেখাবে।</p></div>
             <div id="socialDirectThread" class="hidden flex-1 min-h-0 flex-col">
@@ -1679,7 +1693,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, EmailAuthProvider, linkWithCredential, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, addDoc, doc, setDoc, deleteDoc, onSnapshot, query, where, writeBatch, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, doc, setDoc, deleteDoc, onSnapshot, query, where, writeBatch, getDocs, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
         import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
         import { getMessaging, getToken, onMessage, isSupported } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-messaging.js";
 
@@ -1804,6 +1818,7 @@
         let messaging = null;
         const NABILA_FCM_VAPID_KEY = 'PASTE_FIREBASE_WEB_PUSH_VAPID_PUBLIC_KEY_HERE';
         let currentUser = { uid: getOrCreateLocalUserId() };
+        let friendRequestBadgeUnsubscribe = null;
         let isAppLoggedIn = false;
         let authModalMode = 'login';
         const deviceId = getOrCreateDeviceId();
@@ -2924,29 +2939,62 @@
             }
         }
 
-        function loadUserProfile() {
-            const fallback = {
-                name: 'অতিথি ইউজার',
-                avatar: presetAvatars[0].url,
+        function defaultUserProfile() {
+            return { name: 'অতিথি ইউজার', avatar: presetAvatars[0].url,
                 cover: 'https://placehold.co/800x300/311042/f472b6?text=Cover+Photo',
-                bio: 'ENDRZO ইউজার প্রোফাইল', username: '', website: '', isPrivate: false, hideFollowers: false
-            };
-            try {
-                const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
-                if (!raw) return fallback;
-                const parsed = JSON.parse(raw);
-                return {
-                    name: (parsed && parsed.name && String(parsed.name).trim()) ? String(parsed.name).trim() : fallback.name,
-                    avatar: (parsed && parsed.avatar && String(parsed.avatar).trim()) ? String(parsed.avatar).trim() : fallback.avatar,
-                    cover: (parsed && parsed.cover && String(parsed.cover).trim()) ? String(parsed.cover).trim() : fallback.cover,
-                    bio: (parsed && parsed.bio !== undefined) ? String(parsed.bio) : fallback.bio,
-                    username: String(parsed?.username || ''), website: String(parsed?.website || ''), isPrivate: !!parsed?.isPrivate, hideFollowers: !!parsed?.hideFollowers
-                };
-            } catch (e) { return fallback; }
+                bio: 'ENDRZO ইউজার প্রোফাইল', username: '', website: '', isPrivate: false, hideFollowers: false };
         }
-
+        function profileStorageKey(uid) { return PROFILE_STORAGE_KEY + ':' + String(uid || 'guest'); }
+        function normalizeUserProfile(parsed) {
+            const fallback = defaultUserProfile();
+            return { ...fallback, ...(parsed || {}),
+                name: (parsed?.name && String(parsed.name).trim()) ? String(parsed.name).trim() : fallback.name,
+                avatar: (parsed?.avatar && String(parsed.avatar).trim()) ? String(parsed.avatar).trim() : fallback.avatar,
+                cover: (parsed?.cover && String(parsed.cover).trim()) ? String(parsed.cover).trim() : fallback.cover,
+                bio: parsed?.bio !== undefined ? String(parsed.bio) : fallback.bio,
+                username: String(parsed?.username || ''), website: String(parsed?.website || ''),
+                isPrivate: !!parsed?.isPrivate, hideFollowers: !!parsed?.hideFollowers };
+        }
+        function loadUserProfile(uid = currentUser?.uid, allowLegacyMigration = false) {
+            try {
+                const scoped = uid ? localStorage.getItem(profileStorageKey(uid)) : null;
+                if (scoped) return normalizeUserProfile(JSON.parse(scoped));
+                // Migrate the old shared profile only once, to the first account that signs in.
+                if (uid && allowLegacyMigration && localStorage.getItem('ENDRZO_PROFILE_LEGACY_MIGRATED') !== '1') {
+                    const legacy = localStorage.getItem(PROFILE_STORAGE_KEY);
+                    if (legacy) {
+                        const migrated = normalizeUserProfile(JSON.parse(legacy));
+                        localStorage.setItem(profileStorageKey(uid), JSON.stringify(migrated));
+                        localStorage.setItem('ENDRZO_PROFILE_LEGACY_MIGRATED', '1');
+                        return migrated;
+                    }
+                }
+                return defaultUserProfile();
+            } catch (e) { return defaultUserProfile(); }
+        }
         function persistUserProfile(profile) {
-            try { localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile)); } catch (e) {}
+            try {
+                const uid = currentUser?.uid || 'guest';
+                localStorage.setItem(profileStorageKey(uid), JSON.stringify(profile));
+                // Keep legacy key for compatibility with older app builds, but never read it after migration.
+                localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(profile));
+            } catch (e) {}
+        }
+        async function activateAccountProfile(user, suggestedName = '') {
+            if (!user?.uid) return;
+            currentUser = user;
+            let profile = loadUserProfile(user.uid, !user.isAnonymous);
+            try {
+                if (db) {
+                    const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'social_profiles', user.uid));
+                    if (snap.exists()) profile = normalizeUserProfile({ ...profile, ...snap.data() });
+                    else if (suggestedName && profile.name === 'অতিথি ইউজার') profile.name = suggestedName;
+                }
+            } catch (e) { console.warn('Profile load skipped:', e); }
+            if (suggestedName && profile.name === 'অতিথি ইউজার') profile.name = suggestedName;
+            userProfile = profile;
+            persistUserProfile(userProfile);
+            applyUserProfileUI();
         }
 
         function loadLocalMessages() {
@@ -3086,11 +3134,8 @@
             try{
                 const authEmail=endrzoNameToAuthEmail(name);
                 const credential=createNew?await createUserWithEmailAndPassword(auth,authEmail,password):await signInWithEmailAndPassword(auth,authEmail,password);
-                currentUser=credential.user;
-                userProfile.name=name;
-                persistUserProfile(userProfile);
+                await activateAccountProfile(credential.user, name);
                 localStorage.removeItem('ENDRZO_USER_LOGGED_OUT');
-                applyUserProfileUI();
                 try{await syncMySocialProfileDoc();}catch(syncError){console.warn('Profile sync after account switch:',syncError);}
                 document.getElementById('addAccountPanel')?.classList.add('hidden');
                 document.getElementById('myProfileMoreModal')?.classList.add('hidden');
@@ -3100,7 +3145,70 @@
         };
         window.openAddBusinessForm=function(){document.getElementById('addBusinessPanel')?.classList.remove('hidden');document.getElementById('addAccountPanel')?.classList.add('hidden');};
         window.saveBusinessDraft=async function(){const name=document.getElementById('businessNameInput').value.trim(),website=document.getElementById('businessWebsiteInput').value.trim(),about=document.getElementById('businessAboutInput').value.trim();if(!name){showToast('বিজনেসের Enter your display name.','fa-circle-exclamation');return;}userProfile.business={name,website,about};persistUserProfile(userProfile);if(db&&currentUser?.uid){try{await setDoc(doc(db,'artifacts',appId,'public','data','social_profiles',currentUser.uid),{business:userProfile.business,updatedAt:Date.now()},{merge:true});}catch(e){console.warn(e);}}showToast('Business details saved.','fa-circle-check');};
-        window.showIncomingFriendRequests=async function(){const box=document.getElementById('friendRequestsResults');if(!box)return;box.innerHTML='<p class="text-white/60">Loading requests…</p>';if(!db||!currentUser?.uid){box.textContent='Firebase connection is required to view requests.';return;}try{const requestsRef=collection(db,'artifacts',appId,'public','data','friend_requests');const q=query(requestsRef,where('toUid','==',currentUser.uid));const snap=await getDocs(q);box.innerHTML='';if(snap.empty){box.textContent='এখনো কোনো Friend Requests নেই।';return;}snap.forEach(d=>{const r=d.data(),el=document.createElement('div');el.className='rounded-lg bg-white/5 p-3';el.textContent=(r.fromName||r.senderName||'A user')+' — Friend Requests';box.appendChild(el);});const badge=document.getElementById('friendRequestBadge');if(badge)badge.textContent='('+snap.size+')';}catch(e){box.textContent='রিকোয়েস্ট লোড হয়নি। friend_requests কালেকশনের toUid ফিল্ড ও Firestore Rules যাচাই করতে হবে।';console.warn('Friend requests query:',e);}};
+        function updateFriendRequestBadges(count){
+            ['friendRequestBadge','homeFriendRequestBadge'].forEach(id=>{
+                const b=document.getElementById(id);
+                if(!b)return;
+                b.textContent=id==='friendRequestBadge'?'('+count+')':String(count);
+                b.classList.toggle('hidden',count===0);
+                if(id==='homeFriendRequestBadge'){
+                    b.classList.toggle('flex',count>0);
+                    b.setAttribute('aria-label',count+' pending friend requests');
+                }
+            });
+        }
+        function attachFriendRequestBadgeListener(uid){
+            if(friendRequestBadgeUnsubscribe){friendRequestBadgeUnsubscribe();friendRequestBadgeUnsubscribe=null;}
+            updateFriendRequestBadges(0);
+            if(!db||!uid)return;
+            const requestsRef=collection(db,'artifacts',appId,'public','data','friend_requests');
+            const incomingQuery=query(requestsRef,where('toUid','==',uid),where('status','==','pending'));
+            friendRequestBadgeUnsubscribe=onSnapshot(incomingQuery,(snap)=>{
+                updateFriendRequestBadges(snap.size);
+            },(error)=>{
+                console.warn('Friend request badge listener:',error);
+            });
+        }
+        window.openFriendRequestsFromHome=function(){document.getElementById('myProfileSettingsModal')?.classList.add('hidden');document.getElementById('myProfileMoreModal')?.classList.remove('hidden');showIncomingFriendRequests();};
+        window.sendEndrzoFriendRequest=async function(toUid,toName='',toAvatar=''){
+            if(!db||!currentUser?.uid){showToast('Friend Request পাঠাতে লগইন ও Firebase সংযোগ প্রয়োজন।','fa-circle-exclamation');return;}
+            if(!toUid||toUid===currentUser.uid){showToast('নিজেকে Friend Request পাঠানো যাবে না।','fa-circle-exclamation');return;}
+            try{
+                const ref=collection(db,'artifacts',appId,'public','data','friend_requests');
+                const existing=await getDocs(query(ref,where('fromUid','==',currentUser.uid),where('toUid','==',toUid)));
+                if(!existing.empty){showToast('এই ইউজারকে আগে Friend Request পাঠানো হয়েছে।','fa-circle-info');return;}
+                const reverse=await getDocs(query(ref,where('fromUid','==',toUid),where('toUid','==',currentUser.uid),where('status','==','pending')));
+                if(!reverse.empty){showToast('ওই ইউজার আপনাকে ইতিমধ্যে রিকোয়েস্ট পাঠিয়েছেন। Inbox-এর Friend Requests থেকে Accept করুন।','fa-circle-info');return;}
+                await addDoc(ref,{fromUid:currentUser.uid,toUid:toUid,fromName:userProfile?.name||currentUser.displayName||'ENDRZO User',fromAvatar:userProfile?.avatar||'',toName:toName||'ENDRZO User',toAvatar:toAvatar||'',status:'pending',createdAt:Date.now()});
+                showToast('Friend Request পাঠানো হয়েছে।','fa-circle-check text-green-400');
+            }catch(e){console.warn('Friend request send failed:',e);showToast('রিকোয়েস্ট পাঠানো যায়নি। Firebase Rules ও সংযোগ যাচাই করুন।','fa-circle-exclamation');}
+        };
+        window.acceptEndrzoFriendRequest=async function(requestId,fromUid,fromName=''){
+            if(!db||!currentUser?.uid)return;
+            try{
+                await setDoc(doc(db,'artifacts',appId,'public','data','friends',currentUser.uid+'_'+fromUid),{uid:currentUser.uid,friendUid:fromUid,friendName:fromName,createdAt:Date.now()},{merge:true});
+                await setDoc(doc(db,'artifacts',appId,'public','data','friends',fromUid+'_'+currentUser.uid),{uid:fromUid,friendUid:currentUser.uid,friendName:userProfile?.name||'ENDRZO User',createdAt:Date.now()},{merge:true});
+                await deleteDoc(doc(db,'artifacts',appId,'public','data','friend_requests',requestId));
+                showToast('Friend Request Accept হয়েছে।','fa-circle-check text-green-400');await showIncomingFriendRequests();
+            }catch(e){console.warn('Accept request failed:',e);showToast('Accept করা যায়নি। Firestore Rules যাচাই করুন।','fa-circle-exclamation');}
+        };
+        window.rejectEndrzoFriendRequest=async function(requestId){if(!db||!currentUser?.uid)return;try{await deleteDoc(doc(db,'artifacts',appId,'public','data','friend_requests',requestId));showToast('Friend Request মুছে দেওয়া হয়েছে।','fa-circle-check');await showIncomingFriendRequests();}catch(e){console.warn(e);showToast('রিকোয়েস্ট মুছতে সমস্যা হয়েছে।','fa-circle-exclamation');}};
+        window.showIncomingFriendRequests=async function(){
+            const box=document.getElementById('friendRequestsResults');if(!box)return;box.innerHTML='<p class="text-white/60">Loading requests…</p>';
+            if(!db||!currentUser?.uid){box.textContent='Friend Requests দেখতে লগইন ও Firebase সংযোগ প্রয়োজন।';return;}
+            try{
+                const requestsRef=collection(db,'artifacts',appId,'public','data','friend_requests');
+                const snap=await getDocs(query(requestsRef,where('toUid','==',currentUser.uid),where('status','==','pending')));
+                box.innerHTML='';const count=snap.size;
+                updateFriendRequestBadges(count);
+                if(snap.empty){box.textContent='এখনো কোনো Friend Requests নেই।';return;}
+                snap.forEach(d=>{const r=d.data(),el=document.createElement('div');el.className='rounded-xl bg-white/5 border border-white/10 p-3 flex items-center gap-2';
+                    const img=document.createElement('img');img.src=r.fromAvatar||'https://placehold.co/80x80/311042/f472b6?text=U';img.className='w-10 h-10 rounded-full object-cover';img.alt='User';
+                    const info=document.createElement('div');info.className='min-w-0 flex-1';const name=document.createElement('b');name.className='block text-xs text-white truncate';name.textContent=r.fromName||'ENDRZO User';const sub=document.createElement('span');sub.className='text-[10px] text-white/50';sub.textContent='আপনাকে Friend Request পাঠিয়েছেন';info.append(name,sub);
+                    const actions=document.createElement('div');actions.className='flex gap-1';const accept=document.createElement('button');accept.className='px-2 py-1.5 rounded-lg bg-green-500/20 text-green-200 text-[10px]';accept.textContent='Accept';accept.onclick=()=>acceptEndrzoFriendRequest(d.id,r.fromUid,r.fromName||'');const reject=document.createElement('button');reject.className='px-2 py-1.5 rounded-lg bg-red-500/20 text-red-200 text-[10px]';reject.textContent='Delete';reject.onclick=()=>rejectEndrzoFriendRequest(d.id);actions.append(accept,reject);el.append(img,info,actions);box.appendChild(el);
+                });
+            }catch(e){box.textContent='রিকোয়েস্ট লোড হয়নি। Firestore Rules ও friend_requests কালেকশন যাচাই করতে হবে।';console.warn('Friend requests query:',e);}
+        };
         window.openEndrzoLogoutBanner=function(){const modal=document.getElementById('endrzoLogoutBanner');const status=document.getElementById('endrzoLogoutStatus');const btn=document.getElementById('endrzoConfirmLogoutBtn');if(status)status.textContent='';if(btn){btn.disabled=false;btn.textContent='লগ আউট';}modal?.classList.remove('hidden');};
         window.closeEndrzoLogoutBanner=function(){document.getElementById('endrzoLogoutBanner')?.classList.add('hidden');};
         window.confirmEndrzoLogout=async function(){
@@ -4416,7 +4524,7 @@
 
             const messageAction = isMine
                 ? `<button type="button" onclick="deleteUserSocialPost('${escapeAttr(post.id)}')" class="px-2.5 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/35 text-[10px] text-red-200 cursor-pointer"><i class="fa-solid fa-trash mr-1"></i>মুছুন</button>`
-                : `<button type="button" onclick="openDirectMessageWithUser('${escapeAttr(post.authorUid)}', '${escapeAttr(post.authorName)}', '${escapeAttr(post.authorAvatar)}', '${escapeAttr(post.creatorProfileName || '')}')" class="px-3 py-1.5 rounded-xl bg-pink-500/20 hover:bg-pink-500/35 border border-pink-400/35 text-[11px] font-semibold text-pink-200 flex items-center gap-1 cursor-pointer transition"><i class="fa-solid fa-paper-plane text-[10px]"></i> মেসেজ</button>`;
+                : `<div class="flex items-center gap-1.5 shrink-0"><button type="button" onclick="sendEndrzoFriendRequest('${escapeAttr(post.authorUid)}','${escapeAttr(post.authorName)}','${escapeAttr(post.authorAvatar)}')" class="px-2.5 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/35 text-[10px] font-semibold text-sky-200"><i class="fa-solid fa-user-plus mr-1"></i>Add</button><button type="button" onclick="openDirectMessageWithUser('${escapeAttr(post.authorUid)}', '${escapeAttr(post.authorName)}', '${escapeAttr(post.authorAvatar)}', '${escapeAttr(post.creatorProfileName || '')}')" class="px-2.5 py-1.5 rounded-xl bg-pink-500/20 hover:bg-pink-500/35 border border-pink-400/35 text-[10px] font-semibold text-pink-200"><i class="fa-solid fa-paper-plane mr-1"></i>মেসেজ</button></div>`;
 
             const commentsHtml = commentsList.length
                 ? commentsList.map(c => {
@@ -4751,6 +4859,12 @@
             box.scrollTop = box.scrollHeight;
         }
 
+        window.socialInboxFilter = window.socialInboxFilter || 'all';
+        window.setSocialInboxFilter = function(filter) {
+            window.socialInboxFilter = filter === 'unread' ? 'unread' : 'all';
+            renderSocialInbox();
+        };
+
         // Renders ONLY users/hosts whom the user has actually messaged or received messages from
         function renderSocialInbox() {
             const listEl = document.getElementById('socialInboxList');
@@ -4804,6 +4918,20 @@
 
             entries.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 
+            const searchValue = (document.getElementById('socialInboxSearch')?.value || '').trim().toLowerCase();
+            const activeFilter = window.socialInboxFilter || 'all';
+            const visibleEntries = entries.filter(item => {
+                const matchesSearch = !searchValue || `${item.name} ${item.lastText}`.toLowerCase().includes(searchValue);
+                const matchesFilter = activeFilter !== 'unread' || item.unreadCount > 0;
+                return matchesSearch && matchesFilter;
+            });
+            const allBtn = document.getElementById('socialInboxFilterAll');
+            const unreadBtn = document.getElementById('socialInboxFilterUnread');
+            if (allBtn && unreadBtn) {
+                allBtn.className = activeFilter === 'all' ? 'px-4 py-2 rounded-full text-[11px] font-bold bg-pink-500 text-white' : 'px-4 py-2 rounded-full text-[11px] font-bold bg-white/5 border border-white/10 text-white/65';
+                unreadBtn.className = activeFilter === 'unread' ? 'px-4 py-2 rounded-full text-[11px] font-bold bg-red-600 text-white' : 'px-4 py-2 rounded-full text-[11px] font-bold bg-white/5 border border-white/10 text-white/65';
+            }
+
             // Show the unread-message count prominently in the Inbox header.
             // The bottom navigation badge and each conversation row use the same unread total.
             if (badgeEl) {
@@ -4833,27 +4961,27 @@
                 unreadBadge.classList.toggle('flex', totalUnread > 0);
             }
 
-            if (entries.length === 0) {
+            if (entries.length === 0 || visibleEntries.length === 0) {
                 listEl.innerHTML = `<div class="p-6 rounded-2xl bg-white/5 border border-white/10 text-center space-y-2 mt-4">
                     <i class="fa-regular fa-paper-plane text-2xl text-pink-300"></i>
-                    <p class="text-xs font-semibold text-white/85">ইনবক্স এখন খালি</p>
-                    <p class="text-[11px] text-white/50 leading-relaxed">আপনি এখনো কাউকে মেসেজ দেননি। আপনি যাকে মেসেজ দিবেন শুধু তাকেই এখানে ইনবক্সে দেখাবে।</p>
+                    <p class="text-xs font-semibold text-white/85">${entries.length === 0 ? 'ইনবক্স এখন খালি' : 'কোনো মেসেজ পাওয়া যায়নি'}</p>
+                    <p class="text-[11px] text-white/50 leading-relaxed">${entries.length === 0 ? 'আপনি যাকে মেসেজ দেবেন, তার কথোপকথন এখানে দেখাবে।' : 'সার্চ বা Unread ফিল্টার পরিবর্তন করে দেখুন।'}</p>
                 </div>`;
                 return;
             }
 
-            listEl.innerHTML = entries.map(item => `
-                <button type="button" onclick="openDirectThread('${escapeAttr(item.id)}')" class="w-full p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-3 text-left transition cursor-pointer">
-                    <img src="${escapeAttr(item.avatar)}" onerror="this.src='https://placehold.co/150x150/311042/f472b6?text=U'" alt="${escapeAttr(item.name)}" class="w-11 h-11 rounded-full object-cover border border-pink-400/50 shrink-0">
+            listEl.innerHTML = visibleEntries.map(item => `
+                <button type="button" onclick="openDirectThread('${escapeAttr(item.id)}')" class="w-full p-3 rounded-2xl bg-slate-900/75 hover:bg-indigo-950/70 border border-white/10 hover:border-pink-400/30 flex items-center gap-3 text-left transition cursor-pointer shadow-sm">
+                    <img src="${escapeAttr(item.avatar)}" onerror="this.src='https://placehold.co/150x150/311042/f472b6?text=U'" alt="${escapeAttr(item.name)}" class="w-12 h-12 rounded-full object-cover border-2 border-indigo-400/60 shrink-0">
                     <div class="min-w-0 flex-1">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-xs font-bold text-white truncate">${escapeHTML(item.name)}</span>
+                            <span class="text-[13px] font-bold text-white truncate">${escapeHTML(item.name)}</span>
                             <span class="flex items-center gap-1 shrink-0">
                                 <span class="text-[9px] px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-200 border border-pink-400/30">${escapeHTML(item.tag)}</span>
                                 ${item.unreadCount > 0 ? `<span class="min-w-[19px] h-[19px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center shadow">${item.unreadCount > 99 ? '99+' : item.unreadCount}</span>` : ''}
                             </span>
                         </div>
-                        <p class="text-[11px] text-white/70 truncate mt-0.5">${escapeHTML(item.lastText)}</p>
+                        <p class="text-[11px] ${item.unreadCount > 0 ? 'text-white font-semibold' : 'text-white/60'} truncate mt-1">${escapeHTML(item.lastText || 'মিডিয়া মেসেজ')}</p>
                         <span class="text-[9px] text-white/40 block mt-0.5">${escapeHTML(item.timeText)}</span>
                     </div>
                 </button>
@@ -5036,10 +5164,7 @@
             try{
                 const credential=await signInWithEmailAndPassword(auth,endrzoNameToAuthEmail(name),password);
                 localStorage.removeItem('ENDRZO_USER_LOGGED_OUT');
-                currentUser=credential.user;
-                userProfile.name=name;
-                persistUserProfile(userProfile);
-                applyUserProfileUI();
+                await activateAccountProfile(credential.user, name);
                 try{await syncMySocialProfileDoc();}catch(syncError){console.warn('Profile sync after login:',syncError);}
                 document.getElementById('accountAuthOverlay')?.classList.add('hidden');
                 if(msg)msg.textContent='';
@@ -5063,11 +5188,8 @@
             if(msg)msg.textContent='আপনার অ্যাকাউন্ট তৈরি করা হচ্ছে…';
             try{
                 const credential=await createUserWithEmailAndPassword(auth,endrzoNameToAuthEmail(name),pass);
-                currentUser=credential.user;
-                userProfile.name=name;
-                persistUserProfile(userProfile);
+                await activateAccountProfile(credential.user, name);
                 localStorage.removeItem('ENDRZO_USER_LOGGED_OUT');
-                applyUserProfileUI();
                 try{await syncMySocialProfileDoc();}catch(syncError){console.warn('Profile sync after registration:',syncError);}
                 document.getElementById('accountAuthOverlay')?.classList.add('hidden');
                 if(msg)msg.textContent='';
@@ -5422,11 +5544,12 @@
                 onAuthStateChanged(auth, (user) => {
                     if (user) {
                         localStorage.removeItem('ENDRZO_USER_LOGGED_OUT');
-                        currentUser = user;
-                        applyUserProfileUI();
-                        syncMySocialProfileDoc();
+                        attachFriendRequestBadgeListener(user.uid);
+                        activateAccountProfile(user).then(() => syncMySocialProfileDoc()).catch(e => console.warn('Account profile activation:', e));
                         attachFirestoreListeners();
                     } else if (localStorage.getItem('ENDRZO_USER_LOGGED_OUT') === '1') {
+                        if(friendRequestBadgeUnsubscribe){friendRequestBadgeUnsubscribe();friendRequestBadgeUnsubscribe=null;}
+                        updateFriendRequestBadges(0);
                         currentUser = null;
                         const gate = document.getElementById('accountAuthOverlay');
                         if (gate) { gate.classList.remove('hidden'); gate.classList.add('flex'); gate.style.position='fixed'; gate.style.inset='0'; gate.style.zIndex='10000'; }
